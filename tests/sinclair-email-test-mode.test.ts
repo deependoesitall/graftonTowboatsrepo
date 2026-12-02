@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'fs';
 import { DEFAULT_SINCLAIR_ORDER_EMAILS } from '@/lib/email';
 import {
+  SINCLAIR_HELD_EMAILS_FALLBACK,
   SINCLAIR_TEST_MODE_WARNING,
   restoreSinclairTestModePayload,
 } from '@/lib/sinclair-email-test-mode';
@@ -25,11 +26,11 @@ test('restore payload matches Settings Restore: flag off, held inboxes kept', ()
 test('restore payload refills the known Sinclair desk when held inboxes are blank', () => {
   assert.deepEqual(restoreSinclairTestModePayload(''), {
     sinclair_email_test_mode: false,
-    sinclair_order_emails: DEFAULT_SINCLAIR_ORDER_EMAILS,
+    sinclair_order_emails: SINCLAIR_HELD_EMAILS_FALLBACK,
   });
   assert.deepEqual(restoreSinclairTestModePayload(null), {
     sinclair_email_test_mode: false,
-    sinclair_order_emails: DEFAULT_SINCLAIR_ORDER_EMAILS,
+    sinclair_order_emails: SINCLAIR_HELD_EMAILS_FALLBACK,
   });
 });
 
@@ -45,4 +46,13 @@ test('settings Restore uses the same shared payload helper', () => {
   const src = readFileSync('src/app/admin/settings/page.tsx', 'utf8');
   assert.match(src, /restoreSinclairTestModePayload/);
   assert.match(src, /SINCLAIR_TEST_MODE_WARNING/);
+});
+
+test('held-inbox fallback stays in sync with email.ts', () => {
+  assert.equal(SINCLAIR_HELD_EMAILS_FALLBACK, DEFAULT_SINCLAIR_ORDER_EMAILS);
+});
+
+test('helper stays client-safe and does not import email.ts', () => {
+  const src = readFileSync('src/lib/sinclair-email-test-mode.ts', 'utf8');
+  assert.equal(src.includes('@' + '/lib/email'), false);
 });
