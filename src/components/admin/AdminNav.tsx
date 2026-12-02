@@ -7,6 +7,7 @@ import { LayoutDashboard, ShoppingBag, Settings, LogOut, Package, BarChart3, Use
 import { cn } from '@/lib/utils';
 import { getAdminRole, getAdminName, logoutAdmin, canAccess, isGtsRole, getAdminPermissions, AdminRole } from '@/lib/admin-auth';
 import { canUseEmails } from '@/lib/email-access';
+import { SinclairTestModeBanner } from '@/components/admin/SinclairTestModeBanner';
 
 const NAV: Array<{ href: string; label: string; icon: any; area: 'orders' | 'products' | 'settings' | 'reports' | 'customers' | null; gtsOnly?: boolean }> = [
   { href: '/admin',          label: 'Dashboard', icon: LayoutDashboard, area: null },
@@ -55,6 +56,7 @@ export function AdminNav() {
 
   return (
     <header className="sticky top-0 z-30 shadow-md">
+      <SinclairTestModeBanner />
       {/* Brand gradient accent strip */}
       <div className="h-1 bg-gts-gradient" />
 
