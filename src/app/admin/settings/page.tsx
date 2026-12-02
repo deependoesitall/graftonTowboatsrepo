@@ -10,6 +10,12 @@ import OnboardLinkDialog, { OnboardLinksCard, OnboardTarget, copyText } from '@/
 import { ONBOARD_LINKS } from '@/lib/onboard-links';
 import { formatDate, formatDateOnly, formatTimeOnly, formatCalendarDate } from '@/lib/utils';
 import { DEFAULT_ZONE_ORDER, AISLES_TOKEN } from '@/lib/store-layout';
+import {
+  SINCLAIR_TEST_MODE_EVENT,
+  SINCLAIR_TEST_MODE_WARNING,
+  notifySinclairTestModeChanged,
+  restoreSinclairTestModePayload,
+} from '@/lib/sinclair-email-test-mode';
 
 interface AdminUser {
   id: string;
@@ -285,6 +291,18 @@ export default function AdminSettingsPage() {
     })();
   }, [router]);
 
+  // Keep the Email card in sync if test mode is turned off from the banner.
+  useEffect(() => {
+    function onChange(e: Event) {
+      const on = (e as CustomEvent<{ on: boolean }>).detail?.on;
+      if (typeof on !== 'boolean') return;
+      setSettings(s => ({ ...s, sinclair_email_test_mode: on }));
+      if (!on) loadSettings();
+    }
+    window.addEventListener(SINCLAIR_TEST_MODE_EVENT, onChange);
+    return () => window.removeEventListener(SINCLAIR_TEST_MODE_EVENT, onChange);
+  }, []);
+
   async function loadSettings() {
     setLoading(true);
     const res = await adminFetch('/api/admin/settings');
@@ -456,6 +474,7 @@ export default function AdminSettingsPage() {
       ? 'Test mode on — Sinclair copies come to you.'
       : "Sinclair's emails restored — next Shop-now goes to the store inboxes.");
     setTimeout(() => setSaveMsg(''), 4000);
+    notifySinclairTestModeChanged(!!partial.sinclair_email_test_mode);
   }
 
   function startSinclairTest() {
@@ -468,15 +487,9 @@ export default function AdminSettingsPage() {
   }
 
   function restoreSinclairEmails() {
-    // Held addresses stay in sinclair_order_emails while test mode is on.
-    // If that field was somehow empty, refill the known Sinclair desk so
-    // Restore never leaves Shop-now with nowhere to go.
-    const HELD_DEFAULT = 'sinclairfoods@jerseyville-il.net, dwittman@jerseyville-il.net';
-    const held = (settings.sinclair_order_emails || '').trim() || HELD_DEFAULT;
-    return patchSinclairTest({
-      sinclair_email_test_mode: false,
-      sinclair_order_emails: held,
-    });
+    // Same Restore payload as the admin-wide banner: flag off, held
+    // store inboxes re-asserted (or the known Sinclair desk if blank).
+    return patchSinclairTest(restoreSinclairTestModePayload(settings.sinclair_order_emails));
   }
 
   async function changePassword() {
@@ -1503,8 +1516,8 @@ export default function AdminSettingsPage() {
                 Only when there is grocery to shop. They get &ldquo;Shop now&rdquo; with a link into Shopping Mode — not GTS delivery charges, not crew-change-only jobs.
               </p>
               {settings.sinclair_email_test_mode && (
-                <div className="rounded-lg bg-amber-100 border border-amber-300 px-3 py-2 text-xs text-amber-950 font-medium">
-                  Test mode is on. The store inboxes below are held — Shop-now copies go to you until you restore.
+                <div className="rounded-lg bg-amber-400 border-2 border-red-800 px-3 py-3 text-sm text-red-950 font-bold" role="alert">
+                  {SINCLAIR_TEST_MODE_WARNING}
                 </div>
               )}
               {settings.sinclair_email_test_mode ? (
