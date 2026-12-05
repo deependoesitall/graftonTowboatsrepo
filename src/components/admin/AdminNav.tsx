@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { LayoutDashboard, ShoppingBag, Settings, LogOut, Package, BarChart3, Users, Truck, Menu, X, Mail } from 'lucide-react';
+import { LayoutDashboard, ShoppingBag, Settings, LogOut, Package, BarChart3, Users, Truck, Menu, X, Mail, Inbox } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getAdminRole, getAdminName, logoutAdmin, canAccess, isGtsRole, getAdminPermissions, AdminRole } from '@/lib/admin-auth';
 import { canUseEmails } from '@/lib/email-access';
@@ -17,6 +17,8 @@ const NAV: Array<{ href: string; label: string; icon: any; area: 'orders' | 'pro
   // GTS only: these go out in Grafton Towboat Services' name, to Grafton Towboat Services'
   // customers. Sinclair's staff have no business sending them.
   { href: '/admin/emails',   label: 'Emails',    icon: Mail,            area: 'customers', gtsOnly: true },
+  // GTS only: the contact form on the website goes to Grafton Towboat Services.
+  { href: '/admin/enquiries', label: 'Enquiries', icon: Inbox,         area: 'customers', gtsOnly: true },
   { href: '/admin/deliveries',label: 'Deliveries', icon: Truck,         area: 'reports' },
   { href: '/admin/reports',  label: 'Reports',   icon: BarChart3,       area: 'reports' },
   { href: '/admin/settings', label: 'Settings',  icon: Settings,        area: 'settings' },
