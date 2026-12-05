@@ -14,6 +14,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createServiceClient } from '@/lib/supabase/server';
 import { Resend } from 'resend';
+import { isSalesPitchTemplate, PARKED_NOTE } from '@/lib/contact-spam';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,63 +41,6 @@ function clientIp(h: Headers): string {
 
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-/** Soft-gate cold SEO / sales-pitch templates. Real barge enquiries never sound like this. */
-function isSalesPitchTemplate(message: string, name: string, email: string): boolean {
-  const blob = `${name}\n${email}\n${message}`.toLowerCase();
-  const needles = [
-    'spotted a few things',
-    'practical suggestions',
-    'send them over',
-    'noticed a few things',
-    'quick wins for your',
-    'improve your google',
-    'improve your search',
-    'boost your ranking',
-    'seo audit',
-    'website audit',
-    'i can help you get more leads',
-    'grow your online presence',
-    'digital marketing agency',
-    'we help businesses like yours',
-    'free website review',
-    'noticed your website',
-    'came across your site',
-    'came across your website',
-    'came across your web site',
-    'i came across your',
-    'worth looking into',
-    'could be worth looking',
-    'few quick notes',
-    'put together a few',
-    'would you like me to send',
-    'quick notes with some',
-    'some practical suggestions',
-    'partnership opportunity',
-    'guest post',
-    'link building',
-    'improve your website',
-    'audit of your site',
-    'found a few issues on your',
-  ];
-  if (needles.some(n => blob.includes(n))) return true;
-
-  const marine = /\b(grocery|groceries|vessel|towboat|tow boat|barge|crew change|mile marker|grafton|sinclair|supplies|captain|cook|dock|eta|tow)\b/i.test(message);
-  if (marine) return false;
-
-  if (/digital@|\.digital@|seo@|marketing@|leads@/i.test(email)) return true;
-
-  const weak = [
-    'came across',
-    'worth looking',
-    'quick notes',
-    'send them over',
-    'practical suggestion',
-    'spotted a few',
-    'noticed a few',
-  ].filter(w => blob.includes(w));
-  return weak.length >= 2;
-}
 
 export async function POST(req: NextRequest) {
   let raw: unknown;
@@ -158,7 +102,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const parkedPitch = isSalesPitchTemplate(message, name, email);
+  const parkedPitch = isSalesPitchTemplate(message, name, email, vessel);
 
   // ── 1. Store. This is the part that must not fail silently. ──────────────
   const { data: row, error: insErr } = await supabase
@@ -172,7 +116,7 @@ export async function POST(req: NextRequest) {
       ip: ip || null,
       user_agent: (req.headers.get('user-agent') || '').slice(0, 400),
       ...(parkedPitch
-        ? { email_error: 'parked: sales-pitch template (not emailed to staff)' }
+        ? { email_error: PARKED_NOTE }
         : {}),
     })
     .select('id')
