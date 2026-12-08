@@ -220,6 +220,47 @@ export function buildSignInEmail(v: WelcomeVars): { subject: string; html: strin
   };
 }
 
+export interface SetPasswordVars {
+  firstName: string;
+  /** A boat name, or the company name for a company login. */
+  vesselName: string;
+  loginEmail: string;
+  link: string;
+}
+
+/**
+ * Instead of a typed password: a link that opens the Set New Password page.
+ * Same look as the sign-in email. The link works once, and only for a while
+ * (Supabase's email link time), so the copy points at Forgot password too.
+ */
+export function buildSetPasswordEmail(v: SetPasswordVars): { subject: string; html: string } {
+  const first  = esc(v.firstName.trim()) || 'there';
+  const vessel = esc(v.vesselName.trim()) || 'your boat';
+  const inner = `
+  <div style="padding:26px;">
+    <h1 style="margin:0 0 12px;font-size:25px;line-height:1.2;color:${INK};">Set your password to start ordering.</h1>
+    <p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:${INK};">
+      Hi ${first}. You have a login to order groceries and supplies for <b>${vessel}</b>.
+      Tap the button, choose a password, and you are in.
+    </p>
+    <div style="text-align:center;padding:16px;background:#f8f9fa;border-radius:4px;margin-bottom:18px;">
+      <a href="${esc(v.link)}" style="background:${GREEN};color:${YELLOW};padding:12px 28px;border-radius:24px;text-decoration:none;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:1px;display:inline-block;">Set my password &rarr;</a>
+    </div>
+    <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:${SOFT};">
+      Your sign-in email is <b style="color:${INK};">${esc(v.loginEmail)}</b>. The button works once.
+      If it has expired, go to graftontowboatservices.com, tap Sign in, then Forgot password.
+    </p>
+    <p style="margin:0;font-size:14px;line-height:1.6;color:${SOFT};">
+      Anything at all, call <b style="color:${INK};">(618) 556-0290</b>. Day or night.
+    </p>
+    ${signatureBlock()}
+  </div>`;
+  return {
+    subject: `Set your Grafton Towboat Services password — ${v.vesselName.trim() || 'Grafton Towboat Services'}`,
+    html: shell(inner, 'Grafton Towboat Services &middot; Grafton, IL 62037 &middot; Mile Marker 219 Mississippi &middot; Mile Marker 0 Illinois'),
+  };
+}
+
 /** Sent wide — every company and contact on file. Nothing boat-specific.
  *  Same layout and screenshots as the welcome email, but no sign in: the
  *  button takes them to make their own account. */
