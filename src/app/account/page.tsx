@@ -24,6 +24,7 @@ import {
   type ActiveBoat,
 } from '@/lib/active-boat';
 import { BoatSwitcher } from '@/components/boat/BoatSwitcher';
+import { showInHistory } from '@/lib/company-boats';
 import { AuthModal } from '@/components/auth/AuthModal';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { CartBar } from '@/components/cart/CartBar';
@@ -113,6 +114,8 @@ function AccountContent() {
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState<string | null>(null);
   const [activeBoat, setActiveBoatState] = useState<ActiveBoat | null>(null);
+  // More than one boat: Past orders shows the boat being ordered as, or all boats together.
+  const [historyView, setHistoryView] = useState<'boat' | 'all'>('boat');
   const [victoryLap, setVictoryLap] = useState<{ vessel?: string; company?: string; count?: number } | null>(null);
 
   // Favorites
@@ -773,16 +776,31 @@ function AccountContent() {
             </div>
           ) : (
             <div className="space-y-6">
+              {boatLinks.length > 1 && (
+                <div className="inline-flex rounded-full bg-brand-sand/60 p-1 gap-0.5" role="group" aria-label="Which orders to show">
+                  {([
+                    ['boat', activeBoat?.boat ? `${activeBoat.boat} only` : 'This boat'],
+                    ['all', `All boats (${boatLinks.length})`],
+                  ] as const).map(([v, label]) => (
+                    <button key={v} type="button" onClick={() => setHistoryView(v)} aria-pressed={historyView === v}
+                      className={`px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wide transition-colors ${
+                        historyView === v ? 'bg-brand-navy text-white shadow-sm' : 'text-brand-green/60 hover:text-brand-navy'
+                      }`}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
               {([
                 {
                   title: 'In progress',
                   hint: "Sinclair's shops it, then Grafton Towboat Services delivers it.",
-                  list: orders.filter(o => (boatLinks.length < 2 || orderMatchesActiveBoat(o, activeBoat)) && o.status !== 'fulfilled' && o.status !== 'cancelled'),
+                  list: orders.filter(o => showInHistory(historyView, boatLinks.length, orderMatchesActiveBoat(o, activeBoat)) && o.status !== 'fulfilled' && o.status !== 'cancelled'),
                 },
                 {
                   title: 'Earlier orders',
                   hint: 'Delivered or cancelled. Sinclair\'s charges stay here. The Grafton Towboat Services delivery fee was on the delivered email.',
-                  list: orders.filter(o => (boatLinks.length < 2 || orderMatchesActiveBoat(o, activeBoat)) && (o.status === 'fulfilled' || o.status === 'cancelled')),
+                  list: orders.filter(o => showInHistory(historyView, boatLinks.length, orderMatchesActiveBoat(o, activeBoat)) && (o.status === 'fulfilled' || o.status === 'cancelled')),
                 },
               ]).filter(section => section.list.length > 0).map(section => (
               <section key={section.title}>
@@ -961,10 +979,10 @@ function AccountContent() {
                 </div>
               </section>
               ))}
-              {orders.length > 0 && boatLinks.length > 1 && orders.filter(o => orderMatchesActiveBoat(o, activeBoat)).length === 0 && (
+              {orders.length > 0 && boatLinks.length > 1 && historyView === 'boat' && orders.filter(o => orderMatchesActiveBoat(o, activeBoat)).length === 0 && (
                 <div className="card-base p-8 text-center">
                   <p className="font-bold text-brand-green text-sm mb-1">No orders for this boat yet</p>
-                  <p className="text-brand-green/50 text-sm">Switch boats above, or place an order while ordering as this one.</p>
+                  <p className="text-brand-green/50 text-sm">Pick All boats, switch boats, or place an order while ordering as this one.</p>
                 </div>
               )}
             </div>

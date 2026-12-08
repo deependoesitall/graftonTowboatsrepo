@@ -1,10 +1,13 @@
 // src/app/api/admin/vessels/[id]/members/route.ts
 // GET    — list members for a vessel
 // POST   — create a crew login and link them to the vessel
+//          ({ password_link: true } instead of a password: random, unknown
+//          password; the caller then emails a set-password link)
 // PATCH  — set/reset a member's password (typed only; staff types it).
 //          { check_only: true } verifies the typed password against Auth
 //          without changing it.
 // DELETE — remove the boat-login link and the auth user. Boat + orders stay.
+import { randomBytes } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { createServiceClient } from '@/lib/supabase/server';
@@ -36,7 +39,11 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 
   const body = await req.json().catch(() => ({}));
   const email = String(body.email || '').trim().toLowerCase();
-  const password = String(body.password || '');
+  // "Email a set-password link": nobody types a password. The account gets a
+  // long random one no one knows, and the link lets them choose their own.
+  const password = body.password_link === true
+    ? randomBytes(24).toString('base64url')
+    : String(body.password || '');
   const firstName = String(body.first_name || '').trim();
   const lastName = String(body.last_name || '').trim();
   const role = normalizeCrewRole(body.role);
