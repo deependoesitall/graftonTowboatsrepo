@@ -4,6 +4,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
 import { requireAdmin } from '@/lib/admin-auth-server';
 import { listAuthUsers } from '@/lib/auth-user-dates';
+import { compareBoatNames } from '@/lib/company-boats';
+import { vesselKey } from '@/lib/vessel';
 
 export async function GET(req: NextRequest) {
   const session = requireAdmin(req, { gtsOnly: true });
@@ -57,6 +59,17 @@ export async function GET(req: NextRequest) {
     }[] | null;
   };
 
+  // Company logins (migration 107). Before 107 runs the table is missing and
+  // this list is simply empty.
+  type CompanyLogin = { company_id: string; user_id: string; email: string | null; display_name: string | null; created_at: string };
+  const { data: clRows, error: clErr } = await supabase
+    .from('company_logins')
+    .select('company_id, user_id, email, display_name, created_at')
+    .order('created_at');
+  const companyLoginsReady = !clErr;
+  const companyLogins = (clRows || []) as CompanyLogin[];
+  const isCompanyLogin = new Set(companyLogins.map(c => `${c.company_id}|${c.user_id}`));
+
   const members = ((data || []) as Row[]).map((row) => {
     const vesselRel = Array.isArray(row.vessel) ? row.vessel[0] : row.vessel;
     const companyRel = vesselRel?.company;
@@ -107,6 +120,8 @@ export async function GET(req: NextRequest) {
     if (!company.vessels.has(vKey)) {
       company.vessels.set(vKey, { id: vKey, name: vName, members: [] });
     }
+    // A company login sits on every boat; show it once, with the company.
+    if (m.company_id && isCompanyLogin.has(`${m.company_id}|${m.user_id}`)) continue;
     company.vessels.get(vKey)!.members.push(m);
   }
 
@@ -122,21 +137,44 @@ export async function GET(req: NextRequest) {
     if (!company.vessels.has(b.id)) company.vessels.set(b.id, { id: b.id, name: b.name, members: [] });
   }
 
+  // Courtesy billing is set by staff per order; the ledger shows which boats
+  // have had it before (the order screen pre-selects it for those). Read only.
+  const courtesyKeys = new Set<string>();
+  const { data: courtesyRows } = await supabase
+    .from('deliveries')
+    .select('company_id, vessel_name')
+    .or('grocery_mode.eq.sinclair_courtesy,bill_for_groceries.eq.true')
+    .limit(5000);
+  for (const d of (courtesyRows || []) as Array<{ company_id: string | null; vessel_name: string | null }>) {
+    const k = vesselKey(d.vessel_name);
+    if (k) courtesyKeys.add(k);
+  }
+
   const companies = [...companiesMap.values()]
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((c) => ({
       id: c.id,
       name: c.name,
+      company_logins: companyLogins
+        .filter(l => l.company_id === c.id)
+        .map(l => ({
+          user_id: l.user_id,
+          email: l.email,
+          display_name: l.display_name,
+          signed_up_at: authDates.get(l.user_id)?.created_at ?? null,
+          last_sign_in_at: authDates.get(l.user_id)?.last_sign_in_at ?? null,
+        })),
       vessels: [...c.vessels.values()]
-        .sort((a, b) => a.name.localeCompare(b.name))
+        .sort((a, b) => compareBoatNames(a.name, b.name))
         .map((v) => ({
           id: v.id,
           name: v.name,
+          courtesy_before: courtesyKeys.has(vesselKey(v.name)),
           // Newest account first.
           members: [...v.members].sort((x, y) =>
             Date.parse(y.signed_up_at || y.created_at || '0') - Date.parse(x.signed_up_at || x.created_at || '0')),
         })),
     }));
 
-  return NextResponse.json({ members, companies });
+  return NextResponse.json({ members, companies, company_logins_ready: companyLoginsReady });
 }
